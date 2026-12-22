@@ -42,7 +42,9 @@ jobs:
           # MIT 要求分发副本里保留许可证与第三方声明。
           test -f "$APP/Contents/Resources/LICENSE"
           test -f "$APP/Contents/Resources/THIRD-PARTY-LICENSES.md"
-          codesign --verify --verbose "$APP"
+          test -f "$APP/Contents/Resources/mediaremote-adapter.pl"
+          LYRICS_ARCHS="$(lipo -archs "$APP/Contents/Frameworks/MediaRemoteAdapter.framework/MediaRemoteAdapter")"
+          codesign --verify --deep --strict --verbose "$APP"
           # 发布包必须是 arm64 + x86_64，否则 Intel 机型拿到的包起不来。
           ARCHS="$(lipo -archs "$APP/Contents/MacOS/NotchIsland")"
           echo "架构：$ARCHS"

@@ -146,3 +146,34 @@ extension View {
         shadow(color: .black.opacity(IslandStyle.supportsGlass ? 0.85 : 0), radius: 1.2, y: 0.7)
     }
 }
+
+/// 展开面板与歌词条共用的玻璃。中心透出窗口后方的颜色，折射只沿边缘绘制。
+@available(macOS 26.0, *)
+struct IslandGlassSurface<Outline: Shape>: View {
+    let shape: Outline
+
+    var body: some View {
+        ZStack {
+            IslandBackdrop()
+                .clipShape(shape)
+            shape.fill(Color(white: 0.22).opacity(0.20))
+            Color.clear
+                .glassEffect(.clear, in: shape)
+                .mask { shape.stroke(lineWidth: 10) }
+        }
+    }
+}
+
+/// 固定采样浮窗后方，并保留部分原始背景细节。
+private struct IslandBackdrop: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.blendingMode = .behindWindow
+        view.material = .hudWindow
+        view.state = .active
+        view.alphaValue = 0.35
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}

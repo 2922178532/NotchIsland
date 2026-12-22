@@ -8,7 +8,6 @@ Turn your MacBook notch into a multifunctional island: **file staging**, **recov
 [![CI](https://img.shields.io/github/actions/workflow/status/2922178532/NotchIsland/ci.yml?branch=main&label=CI&color=black)](https://github.com/2922178532/NotchIsland/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/Platform-macOS%2014%2B-black)
 ![Architecture](https://img.shields.io/badge/Architecture-Universal%20(arm64%20%2B%20x86__64)-black)
-![Dependencies](https://img.shields.io/badge/Third--party%20deps-None-black)
 [![License](https://img.shields.io/badge/License-MIT-black)](LICENSE)
 
 **[Download latest release →](https://github.com/2922178532/NotchIsland/releases/latest)**
@@ -24,8 +23,7 @@ Turn your MacBook notch into a multifunctional island: **file staging**, **recov
 - Hover over a card for about 0.3 seconds to preview text, a larger image, or document contents; unsupported files show their icon
 - Recover menu bar icons hidden by the notch; click once to open their original menus
 - Hover over the notch to see system power draw, with a full power dashboard built in
-- Runs fully offline—no network requests, telemetry, or update checks
-- Zero third-party dependencies, pure Swift, ~6 MB universal binary
+- File staging works offline. Optional QQ Music lyrics include timed highlighting, playback controls and custom colors.
 
 ## Quick start
 
@@ -48,6 +46,8 @@ cd NotchIsland
 ./build.sh                 # Output: dist/刘海岛.app
 open dist/刘海岛.app
 ```
+
+The first packaging run downloads a pinned [MediaRemoteAdapter](https://github.com/ungive/mediaremote-adapter) source archive, verifies its SHA-256 and caches it. Test lyrics in the packaged app. A plain `swift build` omits this component.
 
 Use `./build.sh debug` for a debug build. By default only the host architecture is compiled; set an environment variable to produce a universal binary (arm64 + x86_64, roughly double the build time):
 
@@ -146,7 +146,6 @@ Click the tray icon (or the gear on the island) to open settings:
 - **Show icons hidden by the notch**: Master toggle for menu bar icon recovery (on by default).
 - **Restore "Don't show again" icons**: Clear your right-click exclusion list.
 - **Hide in fullscreen apps**: Collapse the island when an app goes fullscreen (on by default). Hotkey or menu invocation temporarily overrides this. Automatically disabled if the menu bar is set to auto-hide.
-- **Hide idle indicator bar**: Hides only the gradient bar in collapsed state for a native notch look; hover, drag, and hotkey behavior unchanged.
 - **Launch at login**: Requires the app to be in Applications.
 - **Move to Applications folder**: One-click copy and restart; this option hides itself when done.
 
@@ -182,9 +181,17 @@ Power features are integrated from MIT-licensed [JuiceFlow](https://github.com/i
 
 </details>
 
+## QQ Music lyrics
+
+Choose “显示 QQ 音乐歌词” in the gear or menu bar menu. The option defaults to off and persists across launches. Turning it off stops playback polling and lyric requests. QQ Music desktop lyrics can stay off.
+
+- Hover for playback controls, right-click to change the color and glow, or use “歌词设置” to adjust timing and retry matching. Playback controls require Accessibility access and the Chinese QQ Music menu.
+- File drops and the expanded shelf take priority. Power and item counts remain available in the expanded panel.
+- While enabled, the app reads local QQ Music playback metadata and queries QQ Music by track, album or artist. It requests QRC or TTML by song ID from [ITAPI](https://itapi.top/docs/QQMusicLyric/) and [AMLL](https://github.com/amll-dev/amll-ttml-db). These services can identify the song. QQ Music line timing is the fallback. Changes to external services and system media interfaces may affect availability.
+
 ## Data & privacy
 
-NotchIsland **runs fully offline**—no network requests, telemetry, or update checks. All data stays on your machine:
+File staging, clipboard data and power history stay on your Mac. Lyrics are off by default and use the online services listed above when enabled. There are no telemetry or automatic update checks.
 
 ```
 ~/Library/Application Support/NotchIsland/
@@ -241,10 +248,11 @@ swift scripts/make-icon.swift
 <details>
 <summary><b>Code structure</b></summary>
 
-Pure Swift, zero third-party dependencies, built with Swift Package Manager.
+Swift Package Manager builds the app. The bundle includes a playback metadata reader for lyrics.
 
 ```
 Sources/NotchIsland/
+├── Lyrics/         QQ Music playback, lyric matching, display and controls
 ├── App/            Entry point, menu bar, global hotkeys, scheduled cleanup
 ├── Core/
 │   ├── ScreenGeometry.swift    Notch position and size detection

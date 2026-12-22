@@ -180,6 +180,10 @@ final class NotchModel: ObservableObject {
         }
     }
 
+    func hoverRect(lyricsActive: Bool) -> CGRect {
+        lyricsActive && mode == .collapsed ? metrics.notchRect : activeHitRect
+    }
+
     /// 用于判定鼠标是否仍停留在岛上的矩形（全局坐标）。
     var activeHitRect: CGRect {
         let notch = metrics.notchRect

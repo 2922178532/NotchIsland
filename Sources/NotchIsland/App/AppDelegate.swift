@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller = NotchWindowController(store: store, powerCenter: powerCenter)
         clipboardWatcher = ClipboardWatcher(store: store)
 
+        controller?.setLyricsEnabled(Preferences.shared.lyricsEnabled)
         setupStatusItem()
         registerHotKeys()
         startExpirationCleanup()
@@ -132,7 +133,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private enum MenuTag: Int {
-        case toggleIsland = 1
         case launchAtLogin = 2
         case hideOnFullScreen = 3
         case moveToApplications = 4
@@ -147,6 +147,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case idleRestModeMenu = 13
         case dragPromptStyleMenu = 14
         case confirmBeforeClear = 15
+        case lyricsEnabled = 16
+        case lyricsSettings = 17
     }
 
     private func buildMenu() -> NSMenu {
@@ -169,6 +171,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(withTitle: "功耗监测面板", action: #selector(openPowerDashboard), keyEquivalent: "")
         menu.addItem(withTitle: "功耗监测设置…", action: #selector(openPowerSettings), keyEquivalent: "")
+        menu.addItem(.separator())
+
+        let lyrics = menu.addItem(withTitle: "显示 QQ 音乐歌词", action: #selector(toggleLyrics), keyEquivalent: "")
+        lyrics.tag = MenuTag.lyricsEnabled.rawValue
+        lyrics.toolTip = "联网查询歌词。向 QQ 音乐发送曲名、歌手或专辑，向 ITAPI 和 AMLL 发送歌曲 ID。"
+        let options = menu.addItem(withTitle: "歌词设置", action: nil, keyEquivalent: "")
+        options.tag = MenuTag.lyricsSettings.rawValue
+        updateLyricsMenu(menu)
         menu.addItem(.separator())
 
         let confirmClear = NSMenuItem(title: "清空前二次确认", action: #selector(toggleConfirmBeforeClear), keyEquivalent: "")
@@ -216,9 +226,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fullScreen.tag = MenuTag.hideOnFullScreen.rawValue
         menu.addItem(fullScreen)
 
-        let toggle = NSMenuItem(title: "隐藏待机指示条", action: #selector(toggleIdleIndicator), keyEquivalent: "")
-        toggle.tag = MenuTag.toggleIsland.rawValue
-        menu.addItem(toggle)
         menu.addItem(.separator())
 
         let launch = NSMenuItem(title: "开机时自动启动", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
@@ -237,6 +244,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menuItem.target = self
         }
         return menu
+    }
+
+    @objc private func toggleLyrics() {
+        Preferences.shared.lyricsEnabled.toggle()
+        controller?.setLyricsEnabled(Preferences.shared.lyricsEnabled)
+        if let menu = statusMenu { updateLyricsMenu(menu) }
+    }
+
+    private func updateLyricsMenu(_ menu: NSMenu) {
+        let lyrics = controller?.lyrics
+        menu.item(withTag: MenuTag.lyricsEnabled.rawValue)?.state = lyrics == nil ? .off : .on
+        let options = menu.item(withTag: MenuTag.lyricsSettings.rawValue)
+        if options?.submenu !== lyrics?.menu { options?.submenu = lyrics?.menu }
+        options?.isHidden = lyrics == nil
     }
 
     private func buildExpirationMenu() -> NSMenu {
@@ -335,12 +356,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleConfirmBeforeClear() {
         Preferences.shared.confirmBeforeClear.toggle()
-    }
-
-    /// 只隐藏收起态的渐变指示条，悬停、拖拽等交互不受影响。
-    /// 之前的「整个隐藏刘海岛」会让用户失去所有恢复入口（菜单栏图标可能被刘海吞掉）。
-    @objc private func toggleIdleIndicator() {
-        Preferences.shared.hideIdleIndicator.toggle()
     }
 
     @objc private func toggleAutoCollectClipboard() {
@@ -462,9 +477,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension AppDelegate: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
-        if let item = menu.item(withTag: MenuTag.toggleIsland.rawValue) {
-            item.state = Preferences.shared.hideIdleIndicator ? .on : .off
-        }
         if let item = menu.item(withTag: MenuTag.confirmBeforeClear.rawValue) {
             item.state = Preferences.shared.confirmBeforeClear ? .on : .off
         }

@@ -46,9 +46,30 @@ final class NotchWindowController: NSObject {
     /// 每次读取都重新判断「减弱动态效果」，用户改了系统设置立刻生效。
     private var transitionAnimation: Animation { IslandStyle.modeTransition }
 
-    /// 鼠标不在岛上时的目标状态，由用户偏好决定。
+    private var lyricsActive = false
+    private(set) var lyrics: LyricsController?
+
+    func setLyricsEnabled(_ enabled: Bool) {
+        if enabled && lyrics == nil {
+            lyrics = LyricsController()
+            lyrics?.island = self
+        }
+        lyrics?.setEnabled(enabled)
+        if !enabled { lyrics = nil }
+    }
+
+    /// 只在收起动画完成后显示歌词。拖拽从识别到内容时开始让位，早于接收卡出现。
+    var lyricsMetrics: NotchMetrics? {
+        guard isEnabled, panel.isVisible, model.mode == .collapsed,
+              !dragSession.isTracking, !model.isDropTargeted, !model.isDraggingOut,
+              !cursorDropPrompt.isVisible,
+              panel.frame.height <= model.windowFrame(for: .collapsed).height + 1 else { return nil }
+        return model.metrics
+    }
+
+
     private var restingMode: NotchMode {
-        Preferences.shared.idleRestMode.notchMode
+        lyricsActive ? .collapsed : Preferences.shared.idleRestMode.notchMode
     }
 
     private(set) var isEnabled = true
@@ -335,6 +356,7 @@ final class NotchWindowController: NSObject {
 
     /// 不带动画地立刻回到收起状态，用于隐藏面板前的重置。
     private func forceCollapse() {
+        lyrics?.hideRibbon()
         hoverPreview.setEnabled(false)
         dragSession.cancel()
         cursorDropPrompt.hide()
@@ -372,6 +394,7 @@ final class NotchWindowController: NSObject {
         }
         hoverPreview.setEnabled(newMode == .expanded)
 
+        if newMode != .collapsed { lyrics?.hideRibbon() }
         if newMode == .collapsed { overridesFullScreenHiding = false }
         if newMode == .expanded, prepareMenuBar {
             // 展开前先确定状态栏图标行是否占位，让窗口一步到位。
@@ -429,7 +452,9 @@ final class NotchWindowController: NSObject {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.expandWork = nil
-            guard self.model.mode == .hovering else { return }
+            guard self.model.mode == .hovering ||
+                    (self.lyricsActive && self.model.mode == .collapsed &&
+                     self.model.metrics.notchRect.contains(NSEvent.mouseLocation)) else { return }
             self.transition(to: .expanded)
         }
         expandWork = work
@@ -495,6 +520,7 @@ final class NotchWindowController: NSObject {
             observedDragChangeCount = count
             dragHasSupportedContent = PasteboardImporter.canImport(from: dragPasteboard)
         }
+        let wasTracking = dragSession.isTracking
         let wasActive = dragSession.isActive
         let cancelled = event?.type == .keyDown && event?.keyCode == 53
         let ended = event.map { [.leftMouseUp, .rightMouseUp].contains($0.type) } ?? false
@@ -506,6 +532,7 @@ final class NotchWindowController: NSObject {
             now: ProcessInfo.processInfo.systemUptime
         )
 
+        if !wasTracking && dragSession.isTracking { lyrics?.hideRibbon() }
         if active {
             switch Preferences.shared.dragPromptStyle {
             case .notch:
@@ -566,7 +593,8 @@ final class NotchWindowController: NSObject {
         }
 
         let location = NSEvent.mouseLocation
-        let inside = model.activeHitRect.contains(location)
+        // 仅改变悬停判定。文件拖入仍使用完整的 activeHitRect 和原接收视图。
+        let inside = model.hoverRect(lyricsActive: lyricsActive).contains(location)
         updateMouseTransparency(inside: inside)
 
         if inside {
@@ -574,7 +602,7 @@ final class NotchWindowController: NSObject {
             collapseWork = nil
             switch model.mode {
             case .collapsed:
-                transition(to: .hovering)
+                if !lyricsActive { transition(to: .hovering) }
                 scheduleExpand()
             case .hovering:
                 scheduleExpand()
@@ -622,6 +650,15 @@ final class NotchWindowController: NSObject {
     }
 
     // MARK: - 系统事件
+
+    func setLyricsActive(_ active: Bool) {
+        guard active != lyricsActive else { return }
+        lyricsActive = active
+        guard model.mode == .collapsed || model.mode == .hovering else { return }
+        cancelPendingTransitions()
+        applyRestingModeIfIdle()
+        evaluateMouseLocation()
+    }
 
     private func observeSystemChanges() {
         NotificationCenter.default.addObserver(

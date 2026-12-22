@@ -8,6 +8,7 @@ struct DragIntentSession {
     private var changeCount: Int
     private var startedAt: TimeInterval?
     private var anchor: CGPoint?
+    var isTracking: Bool { startedAt != nil }
     private(set) var isActive = false
 
     init(changeCount: Int) {

@@ -18,9 +18,6 @@ struct NotchRootView: View {
 
     /// 当前选中的分类筛选，nil 表示全部。
     @State private var filter: ShelfCategory?
-    /// 刚存入新内容时为真，刘海下沿的提示条短暂变宽变亮。
-    @State private var celebrating = false
-    @State private var celebrateTask: Task<Void, Never>?
     /// 展开时顶栏里短暂替换「n 项 · 大小」的操作反馈文案。
     @State private var toastText: String?
     @State private var toastTask: Task<Void, Never>?
@@ -52,19 +49,6 @@ struct NotchRootView: View {
         return store.items.filter { $0.category == activeFilter }
     }
 
-    /// 收起且刘海岛非空时，从刘海下沿探出一小截提示。
-    /// 宽度要小于刘海，这样探出的部分是一个独立的小圆角块，也不会遮住菜单栏。
-    /// 用户可以在菜单里选择隐藏它，让刘海保持原生外观（交互不受影响）。
-    private var showsCollapsedTongue: Bool {
-        // 隐藏了常驻提示的用户，存入成功时也短暂露一下，否则静默收存毫无反馈。
-        model.mode == .collapsed && !store.isEmpty && (!preferences.hideIdleIndicator || celebrating)
-    }
-
-    private var islandSize: CGSize {
-        guard showsCollapsedTongue else { return model.islandSize }
-        return CGSize(width: 96, height: model.metrics.notchSize.height + 5)
-    }
-
     /// 收起和悬停时保持纯黑，与物理刘海融为一体；展开和拖入提示换成液态玻璃。
     private var backgroundMaterial: IslandBackground.Material {
         switch model.mode {
@@ -76,7 +60,7 @@ struct NotchRootView: View {
 
     private var shape: NotchShape {
         NotchShape(
-            bottomCornerRadius: showsCollapsedTongue ? 9 : model.bottomCornerRadius,
+            bottomCornerRadius: model.bottomCornerRadius,
             topCornerRadius: model.topCornerRadius
         )
     }
@@ -93,7 +77,6 @@ struct NotchRootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .onChange(of: store.importSerial) { celebrateImport() }
             .onChange(of: model.mode) {
                 // 每次重新展开都从第一页开始，也放弃没确认的清空。
                 guard model.mode != .expanded else { return }
@@ -101,19 +84,6 @@ struct NotchRootView: View {
                 cancelClearConfirmation()
             }
             .onChange(of: store.messageSerial) { showToast(store.lastMessage) }
-    }
-
-    private func celebrateImport() {
-        celebrateTask?.cancel()
-        withAnimation(IslandStyle.reduceMotion ? .easeOut(duration: 0.15)
-                      : .spring(response: 0.3, dampingFraction: 0.55)) {
-            celebrating = true
-        }
-        celebrateTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1.2))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.35)) { celebrating = false }
-        }
     }
 
     private func showToast(_ text: String?) {
@@ -131,7 +101,7 @@ struct NotchRootView: View {
         ZStack(alignment: .top) {
             IslandBackground(
                 shape: shape,
-                size: islandSize,
+                size: model.islandSize,
                 material: backgroundMaterial
             )
 
@@ -139,7 +109,7 @@ struct NotchRootView: View {
                 .environment(\.colorScheme, .dark)
                 .clipShape(shape)
         }
-        .frame(width: islandSize.width, height: islandSize.height)
+        .frame(width: model.islandSize.width, height: model.islandSize.height)
         .animation(IslandStyle.contentSpring, value: store.items.map(\.id))
     }
 
@@ -171,17 +141,7 @@ struct NotchRootView: View {
                     .padding(.bottom, 5)
             }
         case .collapsed:
-            if showsCollapsedTongue {
-                VStack {
-                    Spacer(minLength: 0)
-                    Capsule()
-                        .fill(IslandStyle.brandGradient())
-                        .frame(width: celebrating ? 70 : 46, height: 3)
-                        .brightness(celebrating ? 0.25 : 0)
-                        .shadow(color: IslandStyle.brandBlue.opacity(celebrating ? 0.9 : 0), radius: 4)
-                        .padding(.bottom, 2)
-                }
-            }
+            EmptyView()
         case .expanded, .dragPrompt:
             EmptyView()
         }
@@ -706,12 +666,7 @@ struct IslandBackground: View {
         )
         return ZStack {
             if material == .glass {
-                IslandBackdrop()
-                    .clipShape(glassShape)
-                glassShape.fill(Color(white: 0.22).opacity(0.20))
-                Color.clear
-                    .glassEffect(.clear, in: glassShape)
-                    .mask { glassShape.stroke(lineWidth: 10) }
+                IslandGlassSurface(shape: glassShape)
             } else {
                 Color.clear
                     .glassEffect(.clear.tint(IslandStyle.brandBlue.opacity(0.18)), in: glassShape)
@@ -719,18 +674,4 @@ struct IslandBackground: View {
         }
         .frame(width: size.width + shape.topCornerRadius * 2, height: size.height)
     }
-}
-
-/// 固定采样浮窗后方，并保留部分原始背景细节。
-private struct IslandBackdrop: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.blendingMode = .behindWindow
-        view.material = .hudWindow
-        view.state = .active
-        view.alphaValue = 0.35
-        return view
-    }
-
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }

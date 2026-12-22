@@ -21,8 +21,6 @@ final class ShelfStore: ObservableObject {
     }
     /// 每次写入 `lastMessage` 都加一，同样的文案重复出现时界面也能再提示一次。
     @Published private(set) var messageSerial = 0
-    /// 每次成功存入新内容都加一，岛据此在刘海上做一次「收到了」的脉冲反馈。
-    @Published private(set) var importSerial = 0
 
     private let fileManager = FileManager.default
     private let rootURL: URL
@@ -103,7 +101,6 @@ final class ShelfStore: ObservableObject {
                     : "已存入 \(imported.count) 个文件"
                 self.save()
                 if !imported.isEmpty {
-                    self.importSerial &+= 1
                     self.playImportSound()
                 }
             }
@@ -173,7 +170,6 @@ final class ShelfStore: ObservableObject {
         items.insert(item, at: 0)
         save()
         lastMessage = "已存入 \(name)"
-        importSerial &+= 1
         playImportSound()
         return true
     }

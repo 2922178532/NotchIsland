@@ -143,6 +143,11 @@ final class DragIntentSessionTests: XCTestCase {
                 model.setMode(.expanded)
                 XCTAssertTrue(model.activeHitRect.contains(dropPoint), "展开后仍应接住原来的拖入位置")
                 model.setMode(.collapsed)
+                let edge = CGPoint(x: notch.midX, y: notch.minY - 3)
+                XCTAssertTrue(model.activeHitRect.contains(edge))
+                XCTAssertFalse(model.hoverRect(lyricsActive: true).contains(edge))
+                XCTAssertTrue(model.hoverRect(lyricsActive: false).contains(edge))
+                XCTAssertTrue(model.hoverRect(lyricsActive: true).contains(CGPoint(x: notch.midX, y: notch.midY)))
                 XCTAssertFalse(model.windowFrame(for: .collapsed).contains(dropPoint), "收起后释放屏幕区域")
             }
         }

@@ -8,7 +8,6 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/2922178532/NotchIsland/ci.yml?branch=main&label=CI&color=black)](https://github.com/2922178532/NotchIsland/actions/workflows/ci.yml)
 ![平台](https://img.shields.io/badge/平台-macOS%2014%2B-black)
 ![架构](https://img.shields.io/badge/架构-Universal%20(arm64%20%2B%20x86__64)-black)
-![依赖](https://img.shields.io/badge/第三方依赖-无-black)
 [![许可证](https://img.shields.io/badge/许可证-MIT-black)](LICENSE)
 
 **[下载最新版本 →](https://github.com/2922178532/NotchIsland/releases/latest)**
@@ -24,8 +23,7 @@
 - 悬停卡片约 0.3 秒即可预览文本、放大的图片或文档内容；不支持内容预览的文件显示图标
 - 找回被刘海挤掉的菜单栏图标，点一下就能弹出它原本的菜单
 - 悬停刘海直接看到整机功耗，内置完整的功耗仪表盘
-- 完全离线运行，没有任何网络请求、遥测或更新检查
-- 零第三方依赖，纯 Swift 实现，通用二进制约 6 MB
+- 文件中转离线运行。可选的 QQ 音乐歌词支持逐字同步、播放控制和自定义颜色。
 
 ## 快速开始
 
@@ -48,6 +46,8 @@ cd NotchIsland
 ./build.sh                 # 产物在 dist/刘海岛.app
 open dist/刘海岛.app
 ```
+
+首次打包时，脚本会下载固定版本的 [MediaRemoteAdapter](https://github.com/ungive/mediaremote-adapter) 源码并校验 SHA-256，后续构建可使用本地缓存。请运行打包后的应用测试歌词，单独执行 `swift build` 不会打包此组件。
 
 `./build.sh debug` 可以构建调试版本。默认只编译本机架构，加环境变量可以打通用二进制（arm64 + x86_64，编译时间约翻倍）：
 
@@ -146,7 +146,6 @@ xattr -dr com.apple.quarantine "/Applications/刘海岛.app"
 - **显示被刘海挡住的图标**：菜单栏图标功能的总开关，默认开启。
 - **重新显示「不再显示」的图标**：清空你右键排除过的图标名单。
 - **全屏应用时隐藏**：有应用进入全屏就把岛收起来让位，默认开启。用快捷键或菜单主动呼出时会临时忽略。如果你本来就把菜单栏设成了自动隐藏，这个让位功能会自动失效。
-- **隐藏待机指示条**：只隐藏收起态那条渐变横条，让刘海保持原生外观；悬停、拖拽、快捷键交互都不受影响。
 - **开机时自动启动**：要求应用位于「应用程序」文件夹。
 - **移动到「应用程序」文件夹**：一键把自己复制过去并重启，完成后此项自动隐藏。
 
@@ -182,9 +181,17 @@ xattr -dr com.apple.quarantine "/Applications/刘海岛.app"
 
 </details>
 
+## QQ 音乐歌词
+
+在刘海岛齿轮或菜单栏菜单勾选「显示 QQ 音乐歌词」。开关默认关闭，重启后保留选择。无需开启 QQ 音乐桌面歌词。关闭开关后停止读取播放状态和匹配歌词。
+
+- 悬停歌词显示播放控制，右键选色并调节玻璃散射。可在「歌词设置」中重新匹配、调整偏移。控制中文版 QQ 音乐需要辅助功能权限。
+- 拖入文件或展开刘海岛时歌词让位。歌词占用下沿时，功耗和文件数在展开面板中查看。
+- 开启后，应用在本机读取 QQ 音乐播放信息，向 QQ 音乐查询曲名、专辑或歌手，向 [ITAPI](https://itapi.top/docs/QQMusicLyric/) 和 [AMLL](https://github.com/amll-dev/amll-ttml-db) 发送歌曲 ID 获取 QRC 或 TTML。服务可据此识别曲目。未收录时尝试 QQ 音乐逐行歌词。第三方服务或系统媒体接口变化可能影响可用性。
+
 ## 数据与隐私
 
-NotchIsland **完全离线运行**，没有任何网络请求、遥测或更新检查。所有数据只存在你自己的机器上：
+文件中转、剪贴板和功耗记录保存在本机，不会发送到歌词服务。默认关闭联网歌词，无遥测和自动更新检查。开启歌词会使用上面列出的在线服务。
 
 ```
 ~/Library/Application Support/NotchIsland/
@@ -242,10 +249,11 @@ swift scripts/make-icon.swift
 <details>
 <summary><b>代码结构</b></summary>
 
-纯 Swift 实现，零第三方依赖，用 Swift Package Manager 构建。
+主程序用 Swift Package Manager 构建。歌词播放信息读取组件随应用一起打包。
 
 ```
 Sources/NotchIsland/
+├── Lyrics/         QQ 音乐播放状态、歌词匹配、显示与控制
 ├── App/            程序入口、菜单栏、全局快捷键、定时清理
 ├── Core/
 │   ├── ScreenGeometry.swift    刘海位置与尺寸的识别

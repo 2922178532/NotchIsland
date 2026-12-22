@@ -41,17 +41,22 @@ final class Preferences: ObservableObject {
     static let shared = Preferences()
 
     private enum Key {
+        static let lyricsEnabled = "NotchIsland.lyricsEnabled"
         static let expirationDays = "NotchIsland.expirationDays"
         static let hideOnFullScreen = "NotchIsland.hideOnFullScreen"
         static let menuBarManagerEnabled = "NotchIsland.menuBarManagerEnabled"
         static let expandDelay = "NotchIsland.expandDelay"
-        static let hideIdleIndicator = "NotchIsland.hideIdleIndicator"
         static let idleRestMode = "NotchIsland.idleRestMode"
         static let autoCollectClipboard = "NotchIsland.autoCollectClipboard"
         static let hiddenMenuBarApps = "NotchIsland.hiddenMenuBarApps"
         static let importSoundName = "NotchIsland.importSoundName"
         static let dragPromptStyle = "NotchIsland.dragPromptStyle"
         static let confirmBeforeClear = "NotchIsland.confirmBeforeClear"
+    }
+
+    /// 联网匹配歌词仅在用户开启后运行。
+    @Published var lyricsEnabled: Bool {
+        didSet { UserDefaults.standard.set(lyricsEnabled, forKey: Key.lyricsEnabled) }
     }
 
     /// 暂存内容保留的天数，0 表示不自动清理。
@@ -72,12 +77,6 @@ final class Preferences: ObservableObject {
     /// 鼠标悬停刘海后到展开完整面板的等待秒数。
     @Published var expandDelay: Double {
         didSet { UserDefaults.standard.set(expandDelay, forKey: Key.expandDelay) }
-    }
-
-    /// 收起状态下隐藏「刘海岛有文件」的渐变指示条，让刘海保持原生外观。
-    /// 只影响视觉：悬停、拖拽、快捷键等交互不受影响。
-    @Published var hideIdleIndicator: Bool {
-        didSet { UserDefaults.standard.set(hideIdleIndicator, forKey: Key.hideIdleIndicator) }
     }
 
     /// 鼠标不在岛上、且未展开面板时的默认展示状态。
@@ -149,18 +148,17 @@ final class Preferences: ObservableObject {
             Key.hideOnFullScreen: true,
             Key.menuBarManagerEnabled: true,
             Key.expandDelay: 0.25,
-            Key.hideIdleIndicator: false,
             Key.idleRestMode: IdleRestMode.collapsed.rawValue,
             Key.autoCollectClipboard: false,
             Key.importSoundName: "Tink",
             Key.dragPromptStyle: DragPromptStyle.notch.rawValue,
             Key.confirmBeforeClear: true,
         ])
+        lyricsEnabled = defaults.bool(forKey: Key.lyricsEnabled)
         expirationDays = defaults.integer(forKey: Key.expirationDays)
         hideOnFullScreen = defaults.bool(forKey: Key.hideOnFullScreen)
         menuBarManagerEnabled = defaults.bool(forKey: Key.menuBarManagerEnabled)
         expandDelay = defaults.double(forKey: Key.expandDelay)
-        hideIdleIndicator = defaults.bool(forKey: Key.hideIdleIndicator)
         idleRestMode = IdleRestMode(rawValue: defaults.string(forKey: Key.idleRestMode) ?? "")
             ?? .collapsed
         autoCollectClipboard = defaults.bool(forKey: Key.autoCollectClipboard)

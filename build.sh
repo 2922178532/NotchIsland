@@ -18,7 +18,7 @@ fi
 # 可执行文件保持英文，命令行操作不受中文路径影响。
 BUNDLE_NAME="刘海岛"
 EXECUTABLE_NAME="NotchIsland"
-OUTPUT_DIR="dist"
+OUTPUT_DIR="${NOTCHISLAND_OUTPUT_DIR:-dist}"
 APP_BUNDLE="${OUTPUT_DIR}/${BUNDLE_NAME}.app"
 
 # 发版用 NOTCHISLAND_UNIVERSAL=1 打通用二进制（arm64 + x86_64），
@@ -53,6 +53,9 @@ done
 # MIT 要求分发的副本里保留许可证与第三方版权声明。
 cp LICENSE "${APP_BUNDLE}/Contents/Resources/LICENSE"
 cp THIRD-PARTY-LICENSES.md "${APP_BUNDLE}/Contents/Resources/THIRD-PARTY-LICENSES.md"
+
+# 和主程序一起签名，使用者无需另外安装播放器工具。
+NOTCHISLAND_SIGN_IDENTITY="${NOTCHISLAND_SIGN_IDENTITY:-}" bash scripts/build-lyrics-adapter.sh "${APP_BUNDLE}"
 
 # release 的调试符号保留在构建目录的 dSYM 中，不随分发包携带本机源码绝对路径。
 # 必须在最终签名前执行，避免修改 Mach-O 后留下失效签名。
