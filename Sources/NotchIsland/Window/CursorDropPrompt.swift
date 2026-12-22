@@ -26,11 +26,8 @@ private struct CursorDropPromptView: View {
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background { cardBackground }
-        // 面板和卡片一样大，留一圈边距给放大与玻璃的边缘高光，避免被窗口裁掉。
+        // 保持卡片边界固定，命中时只更新内容和描边。
         .padding(3)
-        .scaleEffect(state.isTargeted && !IslandStyle.reduceMotion ? 1.04 : 1)
-        .animation(IslandStyle.reduceMotion ? .easeOut(duration: 0.12)
-                   : .spring(response: 0.22, dampingFraction: 0.76), value: state.isTargeted)
         .accessibilityLabel(state.isTargeted ? "松开即可存入刘海岛" : "拖到这里存入刘海岛")
     }
 
@@ -62,7 +59,6 @@ private struct CursorDropPromptView: View {
 @MainActor
 final class CursorDropTargetView: NSView {
     let state: CursorDropPromptState
-    var onTargeted: (() -> Void)?
     var onEnded: (() -> Void)?
     var onDrop: ((NSPasteboard) -> Bool)?
 
@@ -117,7 +113,6 @@ final class CursorDropTargetView: NSView {
         }
         if !state.isTargeted {
             state.isTargeted = true
-            onTargeted?()
         }
         return .copy
     }
@@ -142,9 +137,6 @@ final class CursorDropPromptController {
     private let state = CursorDropPromptState()
     private let dropView: CursorDropTargetView
 
-    var onTargeted: (() -> Void)? {
-        didSet { dropView.onTargeted = onTargeted }
-    }
     var onEnded: (() -> Void)? {
         didSet { dropView.onEnded = onEnded }
     }
@@ -166,6 +158,7 @@ final class CursorDropPromptController {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         panel.backgroundColor = .clear
         panel.isOpaque = false
+        panel.isMovable = false
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none

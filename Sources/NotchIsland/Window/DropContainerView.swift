@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 protocol DropContainerDelegate: AnyObject {
     func dropContainerContainsDraggingLocation(_ location: CGPoint) -> Bool
     func dropContainerDidBeginDragging()
+    func dropContainerDidExitTarget()
     func dropContainerDidEndDragging()
     /// 返回是否成功接收了内容。
     func dropContainer(didReceive pasteboard: NSPasteboard) -> Bool
@@ -40,7 +41,7 @@ final class DropContainerView: NSView {
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
-        delegate?.dropContainerDidEndDragging()
+        delegate?.dropContainerDidExitTarget()
     }
 
     override func draggingEnded(_ sender: NSDraggingInfo) {
@@ -60,7 +61,7 @@ final class DropContainerView: NSView {
 
     private func updateDragging(_ sender: NSDraggingInfo) -> NSDragOperation {
         guard canAccept(sender) else {
-            delegate?.dropContainerDidEndDragging()
+            delegate?.dropContainerDidExitTarget()
             return []
         }
         // 透明留白进入实体色块时不一定再收到 draggingEntered，需要持续更新命中状态。

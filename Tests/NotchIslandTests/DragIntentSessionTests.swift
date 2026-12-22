@@ -28,6 +28,30 @@ final class DragIntentSessionTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testCursorCardStaysFixedThroughEntryExitAndRepeatedPolling() throws {
+        var session = DragIntentSession(changeCount: 0)
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let start = CGPoint(x: 720, y: 740)
+        session.update(changeCount: 1, hasSupportedContent: true, now: 0)
+        XCTAssertNil(session.cursorAnchor(at: .zero))
+        session.update(changeCount: 1, hasSupportedContent: true, now: 0.4)
+        let anchor = try XCTUnwrap(session.cursorAnchor(at: start))
+        XCTAssertEqual(anchor, start)
+        let card = CursorDropPromptController.cardFrame(near: anchor, in: screen)
+        let inside = CGPoint(x: card.midX, y: card.midY)
+        for (i, point) in [inside, start, inside, inside].enumerated() {
+            session.update(changeCount: 2, hasSupportedContent: true, now: 0.5 + Double(i) / 10)
+            let current = try XCTUnwrap(session.cursorAnchor(at: point))
+            XCTAssertEqual(CursorDropPromptController.cardFrame(near: current, in: screen), card)
+        }
+        session.cancel()
+        XCTAssertNil(session.cursorAnchor(at: inside))
+        session.update(changeCount: 3, hasSupportedContent: true, now: 1)
+        session.update(changeCount: 3, hasSupportedContent: true, now: 1.4)
+        XCTAssertEqual(session.cursorAnchor(at: inside), inside)
+    }
+
     func testHoldingFreshDragShowsPromptEvenWithoutFurtherMovement() {
         var session = DragIntentSession(changeCount: 10)
         XCTAssertFalse(session.update(changeCount: 11, hasSupportedContent: true, now: 1))

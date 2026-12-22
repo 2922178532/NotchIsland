@@ -72,9 +72,6 @@ final class NotchWindowController: NSObject {
 
         container.delegate = self
         container.autoresizingMask = [.width, .height]
-        cursorDropPrompt.onTargeted = { [weak self] in
-            self?.dropContainerDidBeginDragging()
-        }
         cursorDropPrompt.onEnded = { [weak self] in
             self?.dropContainerDidEndDragging()
         }
@@ -525,7 +522,9 @@ final class NotchWindowController: NSObject {
                 }
                 cancelPendingTransitions()
                 hoverPreview.suspend()
-                cursorDropPrompt.show(near: NSEvent.mouseLocation)
+                if let anchor = dragSession.cursorAnchor(at: NSEvent.mouseLocation) {
+                    cursorDropPrompt.show(near: anchor)
+                }
             }
         } else if wasActive || model.mode == .dragPrompt || (ended && model.isDropTargeted) || cancelled {
             cursorDropPrompt.hide()
@@ -547,8 +546,8 @@ final class NotchWindowController: NSObject {
         return restingMode
     }
 
+    // 离开主面板（包括透明边缘）只取消岛的高亮，悬浮卡由整轮拖拽控制。
     private func finishDropTargeting() {
-        cursorDropPrompt.hide()
         guard model.isDropTargeted else { return }
         withAnimation(.easeOut(duration: 0.12)) {
             model.isDropTargeted = false
@@ -692,7 +691,13 @@ extension NotchWindowController: DropContainerDelegate {
         deferMenuBarRefreshUntilExpansionSettles()
     }
 
+    func dropContainerDidExitTarget() {
+        finishDropTargeting()
+    }
+
     func dropContainerDidEndDragging() {
+        dragSession.cancel()
+        cursorDropPrompt.hide()
         finishDropTargeting()
     }
 

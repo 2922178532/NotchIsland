@@ -7,6 +7,7 @@ struct DragIntentSession {
 
     private var changeCount: Int
     private var startedAt: TimeInterval?
+    private var anchor: CGPoint?
     private(set) var isActive = false
 
     init(changeCount: Int) {
@@ -42,7 +43,16 @@ struct DragIntentSession {
         return isActive
     }
 
+    /// 只在首次显示时取光标位置，窗口短暂不可见也不能改变本轮落点。
+    mutating func cursorAnchor(at location: CGPoint) -> CGPoint? {
+        guard isActive else { return nil }
+        if let anchor { return anchor }
+        anchor = location
+        return location
+    }
+
     mutating func cancel() {
+        anchor = nil
         startedAt = nil
         isActive = false
     }
