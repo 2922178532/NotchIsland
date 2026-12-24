@@ -532,7 +532,10 @@ final class NotchWindowController: NSObject {
             now: ProcessInfo.processInfo.systemUptime
         )
 
-        if !wasTracking && dragSession.isTracking { lyrics?.hideRibbon() }
+        if !wasTracking && dragSession.isTracking {
+            cursorDropPrompt.hide()
+            lyrics?.hideRibbon()
+        }
         if active {
             switch Preferences.shared.dragPromptStyle {
             case .notch:
@@ -554,7 +557,11 @@ final class NotchWindowController: NSObject {
                 }
             }
         } else if wasActive || model.mode == .dragPrompt || (ended && model.isDropTargeted) || cancelled {
-            cursorDropPrompt.hide()
+            if cancelled || !isEnabled || !panel.isVisible || model.isDraggingOut {
+                cursorDropPrompt.hide()
+            } else {
+                cursorDropPrompt.finishTracking()
+            }
             if model.isDropTargeted {
                 finishDropTargeting()
             } else if model.mode == .dragPrompt {

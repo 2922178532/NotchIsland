@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import NotchIsland
 
@@ -50,6 +51,110 @@ final class DragIntentSessionTests: XCTestCase {
         session.update(changeCount: 3, hasSupportedContent: true, now: 1)
         session.update(changeCount: 3, hasSupportedContent: true, now: 1.4)
         XCTAssertEqual(session.cursorAnchor(at: inside), inside)
+    }
+
+    @MainActor
+    private func visibleCard() -> NSWindow? {
+        NSApplication.shared.windows.first { $0.isVisible && $0.contentView is CursorDropTargetView }
+    }
+
+    @MainActor
+    func testCursorWindowIsStableWithinDragAndIgnoresStaleCallbacks() throws {
+        _ = NSApplication.shared
+        let card = CursorDropPromptController()
+        defer { card.hide() }
+        var ends = 0
+        card.onEnded = { ends += 1 }
+        card.onDrop = { _ in true }
+        card.show(near: CGPoint(x: 200, y: 300))
+        let first = try XCTUnwrap(visibleCard())
+        let target = try XCTUnwrap(first.contentView as? CursorDropTargetView)
+        let frame = first.frame
+        card.show(near: CGPoint(x: 400, y: 400))
+        XCTAssertTrue(first === visibleCard())
+        XCTAssertEqual(first.frame, frame)
+        card.hide()
+        card.show(near: CGPoint(x: 400, y: 400))
+        let second = try XCTUnwrap(visibleCard())
+        XCTAssertFalse(first === second)
+        target.onEnded?()
+        XCTAssertEqual(ends, 0)
+        XCTAssertEqual(target.onDrop?(.init(name: .drag)), false)
+        XCTAssertTrue(second === visibleCard())
+    }
+
+    @MainActor
+    func testMouseUpKeepsTargetAliveUntilDropAndOnlyAcceptsOnce() throws {
+        _ = NSApplication.shared
+        let card = CursorDropPromptController()
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { card.hide(); pasteboard.releaseGlobally() }
+        let url = URL(fileURLWithPath: #filePath)
+        XCTAssertTrue(pasteboard.writeObjects([url as NSURL]))
+        var received = 0
+        card.onDrop = { board in
+            guard PasteboardImporter.canImport(from: board) else { return false }
+            received += 1
+            return true
+        }
+        card.onEnded = { [weak card] in card?.hide() }
+        card.show(near: .zero)
+        let target = try XCTUnwrap(visibleCard()?.contentView as? CursorDropTargetView)
+        target.state.isTargeted = true
+        // 系统先通知全局 mouseUp，之后才向命中视图投递文件。
+        card.finishTracking()
+        XCTAssertTrue(card.isVisible)
+        XCTAssertEqual(target.onDrop?(pasteboard), true)
+        target.onEnded?()
+        XCTAssertFalse(card.isVisible)
+        XCTAssertEqual(target.onDrop?(pasteboard), false)
+        XCTAssertEqual(received, 1)
+    }
+
+    @MainActor
+    func testMissingDropCallbackTimesOutWithoutImporting() async throws {
+        _ = NSApplication.shared
+        let card = CursorDropPromptController()
+        defer { card.hide() }
+        card.onDrop = { _ in XCTFail("超时不能自行导入文件"); return false }
+        card.show(near: .zero)
+        let target = try XCTUnwrap(visibleCard()?.contentView as? CursorDropTargetView)
+        target.state.isTargeted = true
+        card.finishTracking()
+        XCTAssertTrue(card.isVisible)
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertFalse(card.isVisible)
+    }
+
+    @MainActor
+    func testMissingCursorWindowRecoversOnceAtItsOriginalPosition() async throws {
+        _ = NSApplication.shared
+        let card = CursorDropPromptController()
+        defer { card.hide() }
+        card.show(near: CGPoint(x: 300, y: 350))
+        let first = try XCTUnwrap(visibleCard())
+        let frame = first.frame
+        first.orderOut(nil)
+        try await Task.sleep(for: .milliseconds(300))
+        let repaired = try XCTUnwrap(visibleCard())
+        XCTAssertFalse(first === repaired)
+        XCTAssertEqual(repaired.frame, frame)
+        repaired.orderOut(nil)
+        card.show(near: CGPoint(x: 500, y: 500))
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertNil(visibleCard(), "同一次拖拽只能重试一次，不能不停弹窗")
+    }
+
+    @MainActor
+    func testCancelledDragCannotReshowCardFromDelayedCheck() async throws {
+        _ = NSApplication.shared
+        let card = CursorDropPromptController()
+        card.show(near: CGPoint(x: 400, y: 450))
+        let first = try XCTUnwrap(visibleCard())
+        card.hide()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(first.isVisible)
+        XCTAssertNil(visibleCard())
     }
 
     func testHoldingFreshDragShowsPromptEvenWithoutFurtherMovement() {
